@@ -26,6 +26,12 @@ function bootTimeoutMs(env: Record<string, string | undefined>): number {
   return Number.isFinite(seconds) && seconds >= 30 ? seconds * 1000 : 420_000;
 }
 
+/** `-memory <MB>` when ANDROID_EMULATOR_MEMORY_MB asks for a sensible amount, otherwise nothing. */
+export function emulatorMemoryArgs(env: Record<string, string | undefined>): string[] {
+  const megabytes = Number(env.ANDROID_EMULATOR_MEMORY_MB);
+  return Number.isInteger(megabytes) && megabytes >= 1024 && megabytes <= 8192 ? ["-memory", String(megabytes)] : [];
+}
+
 /** The phone is shown this many pixels wide. A smaller screen is lighter for the emulator and for the pictures sent back. */
 const STREAM_WIDTH = 720;
 const FIRST_CONSOLE_PORT = 5556;
@@ -124,8 +130,11 @@ class PhoneShell {
     });
   }
 
-  /** Runs one command and resolves when the phone has finished it. */
-  run(command: string, timeoutMs = 10_000): Promise<void> {
+  /**
+   * Runs one command and resolves when the phone has finished it. Each `input` command starts a small Android program, which
+   * takes several seconds on a host that is short of memory, so the wait is long.
+   */
+  run(command: string, timeoutMs = 30_000): Promise<void> {
     if (this.ended) return Promise.reject(new Error("The phone shell has closed."));
     const marker = `__EMX_${++this.counter}__`;
     return new Promise<void>((resolve, reject) => {
@@ -289,6 +298,8 @@ export function createAndroidRuntime(env: Record<string, string | undefined> = p
           "-gpu", "swiftshader_indirect",
           "-netdelay", "none",
           "-netspeed", "full",
+          // ANDROID_EMULATOR_MEMORY_MB lowers the phone's RAM (the device's own setting is used otherwise), for a host that is short of it.
+          ...emulatorMemoryArgs(env),
         ],
         { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
       );

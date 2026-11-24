@@ -13,7 +13,7 @@ import {
   type AndroidRuntime,
   type BootPhase,
 } from "../src/lib/android/device";
-import { parseScreenSize } from "../src/lib/android/runtime";
+import { emulatorMemoryArgs, parseScreenSize } from "../src/lib/android/runtime";
 import { androidSupport, findAndroidTools, forgetAndroidSupport } from "../src/lib/android/sdk";
 import {
   ANDROID_IDLE_MS,
@@ -139,6 +139,16 @@ describe("reading the phone's screen size", () => {
     expect(parseScreenSize("Physical size: 1080x2400\nOverride size: 720x1600\n")).toEqual({ width: 720, height: 1600 });
     expect(parseScreenSize("garbage")).toBeNull();
     expect(parseScreenSize("")).toBeNull();
+  });
+});
+
+describe("the phone's memory setting", () => {
+  it("passes -memory only for a whole number between 1024 and 8192", () => {
+    expect(emulatorMemoryArgs({ ANDROID_EMULATOR_MEMORY_MB: "1536" })).toEqual(["-memory", "1536"]);
+    expect(emulatorMemoryArgs({})).toEqual([]);
+    for (const bad of ["", "abc", "512", "1023.5", "9000", "-2048", "2048; rm"]) {
+      expect(emulatorMemoryArgs({ ANDROID_EMULATOR_MEMORY_MB: bad }), bad).toEqual([]);
+    }
   });
 });
 

@@ -214,6 +214,12 @@ export default function ApkTestPage() {
         </p>
       )}
 
+      {!support && !loadError && (
+        <p role="status" className="text-sm text-muted">
+          Checking this server…
+        </p>
+      )}
+
       {support && !support.available && (
         <div role="status" className="rounded-lg border border-border bg-surface p-5 text-sm">
           <p className="font-semibold">APK testing is not available here</p>

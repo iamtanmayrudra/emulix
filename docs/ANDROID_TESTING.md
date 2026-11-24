@@ -45,6 +45,8 @@ server, or a cloud VM with nested virtualization.
 | `ANDROID_MAX_SESSIONS` | The most phones the whole server runs at once (default 2) |
 | `ANDROID_EMULATOR=off` | Switch the feature off. `on` forces it on even where the host looks serverless |
 | `ANDROID_HOME` | Where the SDK is |
+| `ANDROID_BOOT_TIMEOUT_SECONDS` | How long the emulator gets to start (default 420). A start takes 2 to 4 minutes on a machine with little free memory |
+| `ANDROID_EMULATOR_MEMORY_MB` | Lowers the phone's RAM, from 1024 to 8192, for a host that is short of memory. The device's own setting is used otherwise |
 
 A test that could not start does not use up one of the month's tests.
 
@@ -60,6 +62,17 @@ A test that could not start does not use up one of the month's tests.
 An uploaded app runs inside an emulator with network access. Treat it as untrusted: run this on a machine you are happy to
 expose an emulator on, never on one that holds secrets the emulator could reach. Package and screen names read from the app are
 checked against strict patterns before they go in any command, and typed text is reduced to plain characters.
+
+## What to expect
+
+- **A start takes minutes.** Every session boots a clean emulator, which took about 2 to 3 minutes on a development laptop. The page shows progress and a Cancel button the whole time.
+- **Old apps show an Android notice.** An app built for Android 6 or older is installed with the switch Android 14 and newer needs, and Android then shows its own "built for an older version of Android" box on first launch. Tap OK on the phone.
+- **Keep memory free.** The emulator holds about 3 GB. With less than about 1 GB free on the host, the phone answers slowly and may drop the app. A production server (`npm run build` then `npm start`) leaves more room than `npm run dev`.
+- **The screen is scaled down** to 720 pixels wide, with the same shape and apparent size, so the pictures are lighter to send.
+
+## Checked on a real emulator
+
+The AddNumber sample app (BrowserStack, API 23) was uploaded on the page and ran on an Android 36 emulator. Through the page, 123 and 456 were typed into its two fields and ADD was clicked, and the app answered 579. The Back button closed the keyboard, Stop session shut the emulator down, and the uploaded file was deleted.
 
 ## Testing it
 
