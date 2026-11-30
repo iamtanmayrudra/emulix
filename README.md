@@ -15,6 +15,7 @@ Storage, email, billing, and APK testing are still stand-ins. See [Services](#se
   scores, Core Web Vitals, and ranked findings, each with the failing items, fix steps, a code example,
   and a link to the guide.
 - **Accounts:** sign-up, email verification, sign-in with lockout, password reset, and protected routes.
+- **Rotate and throttle (Pro):** turn a phone or tablet on its side, and slow its network to 4G, 3G or offline while you test.
 - **Dashboard:** plan, usage, recent jobs, saved sites, audit score trends, open bugs, and quick actions.
 - **Saved sites:** star an address in the Website testing bar, or add one on the dashboard, then test or audit it in one click.
 - **Bugs:** capture a bug in a live session and keep it on the Bugs page with its screenshot and evidence.

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from "react";
+import type { NetworkId } from "@/lib/testing/network";
 
 /** What a device's browser chrome can do. Without a live session every action is a no-op and the controls are disabled. */
 export type BrowserControls = {
@@ -19,6 +20,20 @@ export type BrowserControls = {
   toggleDevtools: () => void;
   /** False on a Free account, so the menu can mark DevTools as a Pro feature. */
   devtoolsAllowed: boolean;
+  /** The device is on its side. */
+  landscape: boolean;
+  /** Turns the device on its side or back. Before a test starts it only changes how the device is drawn. On a Free account it shows the upgrade prompt. */
+  rotate: () => void;
+  /** The network the page is held to. "online" means no throttling. */
+  network: NetworkId;
+  /** Chooses a network. Before a test starts, the choice is used when it does. On a Free account it shows the upgrade prompt. */
+  setNetwork: (network: NetworkId) => void;
+  /** False on a Free account, so the menu can mark rotating and throttling as Pro features. */
+  proFeatures: boolean;
+  /** False for a device whose browser cannot be throttled (Mac Safari). */
+  throttleSupported: boolean;
+  /** The last rotate or throttle request failed, with the reason. */
+  settingsError: string | null;
 };
 
 const NO_CONTROLS: BrowserControls = {
@@ -32,6 +47,13 @@ const NO_CONTROLS: BrowserControls = {
   devtoolsOn: false,
   toggleDevtools: () => undefined,
   devtoolsAllowed: false,
+  landscape: false,
+  rotate: () => undefined,
+  network: "online",
+  setNetwork: () => undefined,
+  proFeatures: false,
+  throttleSupported: true,
+  settingsError: null,
 };
 
 export const BrowserControlsContext = createContext<BrowserControls>(NO_CONTROLS);

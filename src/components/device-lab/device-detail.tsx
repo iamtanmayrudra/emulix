@@ -17,6 +17,7 @@ import {
   SwitchIcon,
 } from "@/components/device-lab/icons";
 import { PLATFORM_LABELS, type Device } from "@/lib/device-lab/devices";
+import { NETWORK_PROFILES, networkProfile, type NetworkId } from "@/lib/testing/network";
 import type { Plan } from "@/lib/mock-data";
 
 const ZOOM_MIN = 0.6;
@@ -252,8 +253,49 @@ export function DeviceDetail({ selected, plan, url, screen, onScreenChange, onOp
             onClick={controls.toggleDevtools}
           />
           <MenuItem icon={PhoneIcon} label="Show home screen" disabled={selected.platform !== "ios" || screen === "home"} onClick={() => onScreenChange("home")} />
-          <MenuItem icon={GridIcon} label="Rotate device" soon />
-          <MenuItem icon={GaugeIcon} label="Throttle network" soon />
+          {/* Pro only. Phones and tablets turn on their side; a laptop or desktop has no orientation to change. */}
+          <MenuItem
+            icon={GridIcon}
+            label={controls.landscape ? "Rotate to portrait" : "Rotate to landscape"}
+            pressed={controls.landscape}
+            badge={!controls.proFeatures ? "Pro" : controls.landscape ? "Landscape" : undefined}
+            disabled={selected.category !== "phone" && selected.category !== "tablet"}
+            onClick={controls.rotate}
+          />
+          {/* Pro only. Chromium devices can be held to a slower network; the Mac Safari versions cannot. */}
+          <MenuItem
+            icon={GaugeIcon}
+            label="Throttle network"
+            pressed={controls.network !== "online"}
+            badge={!controls.proFeatures ? "Pro" : controls.network !== "online" ? networkProfile(controls.network).label : undefined}
+          >
+            {controls.throttleSupported ? (
+              <label className="mt-1 block pl-8">
+                <span className="sr-only">Network speed</span>
+                <select
+                  value={controls.network}
+                  onChange={(event) => controls.setNetwork(event.target.value as NetworkId)}
+                  className="w-full rounded-[3px] border border-border bg-surface px-2 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {NETWORK_PROFILES.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.label} · {profile.detail}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="mt-1 pl-8 text-xs text-muted">Not available on Safari.</p>
+            )}
+            {controls.network !== "online" && controls.live && (
+              <p className="mt-1 pl-8 text-xs text-muted">Applies to new requests. Reload the page to see it from the start.</p>
+            )}
+            {controls.settingsError && (
+              <p role="alert" className="mt-1 pl-8 text-xs font-medium text-danger">
+                {controls.settingsError}
+              </p>
+            )}
+          </MenuItem>
         </ul>
         <button
           type="button"
@@ -283,6 +325,7 @@ export function DeviceDetail({ selected, plan, url, screen, onScreenChange, onOp
             pageContent={pageContent}
             zoom={zoom}
             cable={hasCable ? <ChargerCable /> : undefined}
+            landscape={controls.landscape}
           />
         </div>
         {beside}

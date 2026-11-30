@@ -16,6 +16,7 @@ import {
   type DevtoolsRequest,
   type DevtoolsSnapshot,
 } from "./devtools";
+import { canRotateProfile, DEFAULT_NETWORK, emulationParams, isNetworkId, supportsThrottling, type NetworkId } from "./network";
 import { guardPublicRequests } from "./route-guard";
 import { isWebkit, webkitLauncher } from "./webkit-engines";
 import { recordSessionEnd, recordSessionStart } from "@/lib/reports/history";
@@ -140,6 +141,8 @@ export type PublicBrowserSession = {
   currentUrl: string;
   title: string;
   viewport: { width: number; height: number };
+  /** The network conditions the page is held to. "online" means no throttling. */
+  network: NetworkId;
   status: BrowserSessionStatus;
   createdAt: string;
 };
@@ -172,7 +175,8 @@ export class BrowserSessionFailure extends Error {
       | "launch_failed"
       | "not_found"
       | "input_failed"
-      | "capture_failed",
+      | "capture_failed"
+      | "unsupported",
     message: string,
   ) {
     super(message);
@@ -205,6 +209,11 @@ type LiveSession = {
   currentUrl: string;
   title: string;
   viewport: { width: number; height: number };
+  network: NetworkId;
+  /** The viewport was changed after launch (the device was rotated), so a tab the site opens must be resized to match. */
+  viewportChanged: boolean;
+  /** Chromium only: the page's DevTools Protocol session, used for the screencast and for network throttling. */
+  cdp: CDPSession | null;
   status: BrowserSessionStatus;
   createdAt: number;
   lastActivityAt: number;
@@ -252,6 +261,8 @@ export async function startBrowserSession(input: {
   url: string;
   profileId: string;
   landscape: boolean;
+  /** Network conditions to hold the page to from its first request. Pro only. */
+  network?: NetworkId;
   plan: Plan;
 }): Promise<PublicBrowserSession> {
   const parsed = parseTargetUrl(input.url);
@@ -262,6 +273,9 @@ export async function startBrowserSession(input: {
   if (profile.minPlan === "pro" && input.plan !== "pro") {
     throw new BrowserSessionFailure("plan_required", `${profile.name} is available on Pro.`);
   }
+
+  const network = input.network ?? DEFAULT_NETWORK;
+  checkProFeatures(input.plan, profile, { landscape: input.landscape, network });
 
   if (activeCount(input.userId) >= MAX_ACTIVE_SESSIONS[input.plan]) {
     throw new BrowserSessionFailure(
@@ -310,6 +324,9 @@ export async function startBrowserSession(input: {
       currentUrl: parsed.url.toString(),
       title: "",
       viewport,
+      network,
+      viewportChanged: false,
+      cdp: null,
       status: "live",
       createdAt: Date.now(),
       lastActivityAt: Date.now(),
@@ -430,22 +447,109 @@ async function attachPage(session: LiveSession, page: Page): Promise<void> {
     if (fallback) void attachPage(session, fallback);
   });
 
+  // A tab the site opened after the device was rotated gets the rotated size too.
+  if (session.viewportChanged) await page.setViewportSize(session.viewport).catch(() => undefined);
+
   // WebKit has no CDP screencast; its frames come from captureFrame instead.
   if (isWebkit(session.profile.engine ?? "chromium")) return;
   const cdp: CDPSession = await session.context.newCDPSession(page);
+  session.cdp = cdp;
+  // The network conditions follow the active page, including a tab the site opens later.
+  if (session.network !== DEFAULT_NETWORK) await setNetworkConditions(cdp, session.network).catch(() => undefined);
   cdp.on("Page.screencastFrame", (frame: { data: string; sessionId: number }) => {
     if (session.page !== page) return;
     session.frame = Buffer.from(frame.data, "base64");
     session.frameSeq += 1;
     void cdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => undefined);
   });
-  await cdp.send("Page.startScreencast", {
+  await startScreencast(cdp, session.viewport);
+}
+
+function startScreencast(cdp: CDPSession, viewport: { width: number; height: number }) {
+  return cdp.send("Page.startScreencast", {
     format: "jpeg",
     quality: JPEG_QUALITY,
-    maxWidth: session.viewport.width,
-    maxHeight: session.viewport.height,
+    maxWidth: viewport.width,
+    maxHeight: viewport.height,
     everyNthFrame: 1,
   });
+}
+
+/** Holds the page to a network preset, or lifts the limit for "online". Chromium only. */
+async function setNetworkConditions(cdp: CDPSession, network: NetworkId): Promise<void> {
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", emulationParams(network));
+}
+
+/**
+ * Rotating a device and throttling its network are Pro features. Checked on the server for every start and every change, so
+ * the controls in the browser only decide what to show. Turning back to portrait or lifting a limit is always allowed.
+ */
+function checkProFeatures(plan: Plan, profile: DeviceProfile, change: { landscape?: boolean; network?: NetworkId }): void {
+  const wantsLandscape = change.landscape === true;
+  const wantsThrottle = change.network !== undefined && change.network !== DEFAULT_NETWORK;
+  if (wantsLandscape && !canRotateProfile(profile.id)) {
+    throw new BrowserSessionFailure("invalid_input", `${profile.name} cannot be rotated. Only phones and tablets can.`);
+  }
+  if (wantsThrottle && !supportsThrottling(profile.id)) {
+    throw new BrowserSessionFailure("unsupported", `Network throttling is not available on ${profile.name}. Safari runs on WebKit, which cannot be throttled.`);
+  }
+  if ((wantsLandscape || wantsThrottle) && plan !== "pro") {
+    throw new BrowserSessionFailure("plan_required", wantsLandscape ? "Rotating the device is available on Pro." : "Network throttling is available on Pro.");
+  }
+}
+
+export type SessionChange = { landscape?: boolean; network?: NetworkId };
+
+/**
+ * Turns a live device on its side (or back), and holds its network to a preset. Both are Pro features. The change runs
+ * in order with the session's other input, and the session's new state is returned. Rotating resizes the page, which
+ * reflows it as a real rotation does. Throttling does not reload the page, so a reload shows its effect.
+ */
+export async function updateBrowserSession(userId: string, id: string, plan: Plan, change: SessionChange): Promise<PublicBrowserSession> {
+  const session = ownedSession(userId, id);
+  if (!session || session.status !== "live") throw new BrowserSessionFailure("not_found", "That browser session has ended.");
+  if (change.landscape === undefined && change.network === undefined) {
+    throw new BrowserSessionFailure("invalid_input", "Choose a rotation or a network to apply.");
+  }
+  if (change.network !== undefined && !isNetworkId(change.network)) {
+    throw new BrowserSessionFailure("invalid_input", "Choose one of the listed networks.");
+  }
+  checkProFeatures(plan, session.profile, change);
+
+  session.lastActivityAt = Date.now();
+  const run = session.queue.then(() => applyChange(session, change));
+  session.queue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  try {
+    await run;
+  } catch (error) {
+    if (error instanceof BrowserSessionFailure) throw error;
+    throw new BrowserSessionFailure("input_failed", "The page did not respond to that change. Try again.");
+  }
+  return toPublic(session);
+}
+
+async function applyChange(session: LiveSession, change: SessionChange): Promise<void> {
+  if (change.landscape !== undefined && change.landscape !== session.landscape) {
+    const viewport = viewportFor(session.profile, change.landscape);
+    await session.page.setViewportSize(viewport);
+    session.landscape = change.landscape;
+    session.viewport = viewport;
+    session.viewportChanged = true;
+    // The screencast is sized when it starts, so it is restarted at the new size. WebKit takes a fresh screenshot each tick.
+    if (session.cdp) {
+      await session.cdp.send("Page.stopScreencast").catch(() => undefined);
+      await startScreencast(session.cdp, viewport);
+    }
+  }
+  if (change.network !== undefined && change.network !== session.network) {
+    if (!session.cdp) throw new BrowserSessionFailure("unsupported", "Network throttling is not available on this browser.");
+    await setNetworkConditions(session.cdp, change.network);
+    session.network = change.network;
+  }
 }
 
 export function getUserBrowserSession(userId: string, id: string): PublicBrowserSession | null {
@@ -810,6 +914,7 @@ function toPublic(session: LiveSession): PublicBrowserSession {
     currentUrl: session.currentUrl,
     title: session.title,
     viewport: session.viewport,
+    network: session.network,
     status: session.status,
     createdAt: new Date(session.createdAt).toISOString(),
   };

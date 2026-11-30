@@ -16,6 +16,7 @@ const STATUS_BY_CODE: Record<BrowserSessionFailure["code"], number> = {
   not_found: 404,
   input_failed: 409,
   capture_failed: 409,
+  unsupported: 400,
 };
 
 export async function POST(request: Request, { params }: Props) {

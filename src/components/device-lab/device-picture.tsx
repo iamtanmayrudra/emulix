@@ -15,8 +15,9 @@ export const SCREEN_LABELS: Record<AppScreen, string> = {
   safari: "Safari",
 };
 
-/** Largest edge of the on-screen viewport, in CSS pixels. */
+/** Largest edge of the on-screen viewport, in CSS pixels. A device on its side is wider, so it may be too. */
 const MAX_SCREEN_EDGE = 480;
+const MAX_LANDSCAPE_EDGE = 640;
 
 /** Tallest a template frame may be on the page, so it fits the detail panel without scrolling. */
 const MAX_FRAME_HEIGHT = 560;
@@ -40,20 +41,27 @@ type Props = {
   zoom?: number;
   /** Shown straight under the device, such as the charger lead before a test starts. */
   cable?: ReactNode;
+  /** A phone or tablet on its side: the screen is drawn wide, and the live browser runs at the wide viewport. */
+  landscape?: boolean;
 };
 
 /**
  * The device picture. A licensed photo is used when one is supplied. Otherwise iOS devices are drawn as
  * real hardware with a home screen, and other devices get a generic frame with a browser window.
  */
-export function DevicePicture({ device, screen, url, onScreenChange, pageContent, zoom = 1, cable }: Props) {
+export function DevicePicture({ device, screen, url, onScreenChange, pageContent, zoom = 1, cable, landscape = false }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const edge = MAX_SCREEN_EDGE * zoom;
-  const scale = Math.min(1, edge / device.width, edge / device.height);
-  const screenWidth = Math.round(device.width * scale);
-  const screenHeight = Math.round(device.height * scale);
-  // A photo is used only when its screen opening is known, so a live browser can sit in it.
-  const photo = device.frameImage && device.frameScreen && failedSrc !== device.frameImage ? device.frameImage : null;
+  // Only phones and tablets turn on their side. The long edge is the device's height, so it becomes the width.
+  const turned = landscape && (device.category === "phone" || device.category === "tablet");
+  const deviceWidth = turned ? device.height : device.width;
+  const deviceHeight = turned ? device.width : device.height;
+  const edge = (turned ? MAX_LANDSCAPE_EDGE : MAX_SCREEN_EDGE) * zoom;
+  const scale = Math.min(1, edge / deviceWidth, edge / deviceHeight);
+  const screenWidth = Math.round(deviceWidth * scale);
+  const screenHeight = Math.round(deviceHeight * scale);
+  // A photo is used only when its screen opening is known, so a live browser can sit in it. The photos are portrait, so a
+  // device on its side is drawn instead.
+  const photo = !turned && device.frameImage && device.frameScreen && failedSrc !== device.frameImage ? device.frameImage : null;
 
   let picture;
   if (photo && device.frameScreen) {
@@ -166,7 +174,8 @@ export function DevicePicture({ device, screen, url, onScreenChange, pageContent
       {picture}
       {cable}
       <figcaption className="text-xs text-muted">
-        {device.name} · {device.width} × {device.height}
+        {device.name} · {deviceWidth} × {deviceHeight}
+        {turned ? " · landscape" : ""}
       </figcaption>
     </figure>
   );

@@ -42,6 +42,14 @@ Tracks progress against the phases in the [master plan](website_mobile_testing_p
   errors, failed requests, and HTTP errors (newest 50 of each). The tester adds a title and notes and downloads a
   Markdown report and the PNG. Nothing is stored on the server. Source: `captureBug` in
   `src/lib/testing/browser-sessions.ts`, `src/lib/testing/bug-report.ts`, `POST /api/browser-sessions/:id/bug`.
+- [x] Rotate device and Throttle network (Pro only): the session menu's "Rotate to landscape" turns a phone or tablet on its side
+  (the live browser is resized and its screencast restarted at the new size, and the drawn device is redrawn wide; laptops and
+  desktops cannot rotate, and the photo frames are portrait so a rotated device is drawn instead). "Throttle network" holds the
+  page to No throttling, Fast 4G, Fast 3G, Slow 3G or Offline through Chromium's network emulation, so it cannot be used on the
+  Mac Safari versions (WebKit). Both can be chosen before a test starts (the browser opens that way, so the first load is
+  throttled) or changed live. A Free account sees a "Pro" badge and the upgrade prompt, and the plan is checked on the server
+  for every start and every change. Source: `src/lib/testing/network.ts`, `updateBrowserSession` in
+  `src/lib/testing/browser-sessions.ts`, `POST /api/browser-sessions/:id/settings`, `src/components/device-lab/device-detail.tsx`.
 - [x] DevTools (Pro only): the session menu's DevTools item opens a Chrome-style panel for the live page: a Console tab
   (level menu, filter, source `file:line`, collapsible stack traces) and a Network tab (type filters, Name/Status/Type/
   Size/Time/Waterfall columns, a Headers pane with the General section, and a requests/transferred/finish status bar).

@@ -36,7 +36,8 @@ function hostOf(url: string): string {
 export function AndroidScreen({ category, width, height, url, pageContent, radius = 0, showCamera = true }: ScreenProps) {
   const isTablet = category === "tablet";
   const statusHeight = Math.max(14, height * 0.034);
-  const text = { fontSize: px(Math.max(8, width * (isTablet ? 0.022 : 0.034))) };
+  // Type follows the short side, so it stays readable when the device is on its side.
+  const text = { fontSize: px(Math.max(8, Math.min(width, height) * (isTablet ? 0.022 : 0.034))) };
 
   return (
     <div
@@ -117,8 +118,10 @@ export function AndroidScreen({ category, width, height, url, pageContent, radiu
 /** A drawn Android device: dark aluminium body with side keys around the screen above. */
 export function AndroidDevice({ category, width, height, url, pageContent }: Props) {
   const isTablet = category === "tablet";
-  const bezel = isTablet ? width * 0.03 : width * 0.038;
-  const radius = isTablet ? width * 0.045 : width * 0.12;
+  // Bezel and corners follow the short side, so a device on its side keeps the same proportions.
+  const unit = Math.min(width, height);
+  const bezel = isTablet ? unit * 0.03 : unit * 0.038;
+  const radius = isTablet ? unit * 0.045 : unit * 0.12;
   const key = (style: CSSProperties) => (
     <span aria-hidden="true" className="absolute rounded-sm bg-gradient-to-b from-neutral-500 to-neutral-700" style={style} />
   );

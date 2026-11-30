@@ -69,8 +69,11 @@ function px(value: number): string {
  */
 export function IosDevice({ category, width, height, screen, url, onScreenChange, pageContent }: Props) {
   const isTablet = category === "tablet";
-  const bezel = isTablet ? width * 0.032 : width * 0.05;
-  const radius = isTablet ? width * 0.075 : width * 0.155;
+  const sideways = width > height;
+  // Proportions come from the short side, so a device on its side keeps the same bezel, corners and text size.
+  const unit = Math.min(width, height);
+  const bezel = isTablet ? unit * 0.032 : unit * 0.05;
+  const radius = isTablet ? unit * 0.075 : unit * 0.155;
   const sideButton = (style: CSSProperties) => (
     <span aria-hidden="true" className="absolute rounded-sm bg-gradient-to-b from-neutral-700 to-neutral-900" style={style} />
   );
@@ -80,12 +83,19 @@ export function IosDevice({ category, width, height, screen, url, onScreenChange
       className="relative shrink-0 bg-gradient-to-b from-neutral-800 via-black to-neutral-900 shadow-2xl ring-1 ring-black/60"
       style={{ padding: px(bezel), borderRadius: px(radius + bezel) }}
     >
-      {!isTablet && (
+      {!isTablet && !sideways && (
         <>
           {sideButton({ left: px(-3), top: px(height * 0.19), width: px(3), height: px(height * 0.05) })}
           {sideButton({ left: px(-3), top: px(height * 0.28), width: px(3), height: px(height * 0.09) })}
           {sideButton({ left: px(-3), top: px(height * 0.39), width: px(3), height: px(height * 0.09) })}
           {sideButton({ right: px(-3), top: px(height * 0.3), width: px(3), height: px(height * 0.12) })}
+        </>
+      )}
+      {!isTablet && sideways && (
+        <>
+          {sideButton({ top: px(-3), left: px(width * 0.19), width: px(width * 0.05), height: px(3) })}
+          {sideButton({ top: px(-3), left: px(width * 0.28), width: px(width * 0.09), height: px(3) })}
+          {sideButton({ bottom: px(-3), left: px(width * 0.3), width: px(width * 0.12), height: px(3) })}
         </>
       )}
 
@@ -99,9 +109,19 @@ export function IosDevice({ category, width, height, screen, url, onScreenChange
           onScreenChange={onScreenChange}
           pageContent={pageContent}
         />
-        {/* Hardware cutout */}
+        {/* Hardware cutout. On its side, the camera is on the left edge of a phone and of a tablet. */}
         {isTablet ? (
-          <span aria-hidden="true" className="absolute left-1/2 top-[1.4%] z-20 -translate-x-1/2 rounded-full bg-neutral-800" style={{ width: px(width * 0.012), height: px(width * 0.012) }} />
+          sideways ? (
+            <span aria-hidden="true" className="absolute top-1/2 z-20 -translate-y-1/2 rounded-full bg-neutral-800" style={{ left: px(unit * 0.014), width: px(unit * 0.012), height: px(unit * 0.012) }} />
+          ) : (
+            <span aria-hidden="true" className="absolute left-1/2 top-[1.4%] z-20 -translate-x-1/2 rounded-full bg-neutral-800" style={{ width: px(width * 0.012), height: px(width * 0.012) }} />
+          )
+        ) : sideways ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 z-20 -translate-y-1/2 rounded-full bg-black"
+            style={{ left: px(unit * 0.012), width: px(unit * 0.09), height: px(unit * 0.31) }}
+          />
         ) : (
           <span
             aria-hidden="true"
@@ -161,15 +181,18 @@ type ScreenProps = {
   pageContent?: ReactNode;
 };
 
-function StatusBar({ width, height, isTablet, onDark }: { width: number; height: number; isTablet: boolean; onDark: boolean }) {
+function StatusBar({ width: fullWidth, height, isTablet, onDark }: { width: number; height: number; isTablet: boolean; onDark: boolean }) {
   const text = onDark ? "text-white" : "text-black";
+  // Type and icons follow the short side, so they stay readable when the device is on its side. Padding follows the full width.
+  const width = Math.min(fullWidth, height);
+  const edge = fullWidth;
   return (
     <div
       className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between font-semibold ${text}`}
       style={{
         height: px(height * (isTablet ? 0.045 : 0.06)),
-        paddingLeft: px(width * (isTablet ? 0.05 : 0.09)),
-        paddingRight: px(width * (isTablet ? 0.05 : 0.09)),
+        paddingLeft: px(edge * (isTablet ? 0.05 : 0.09)),
+        paddingRight: px(edge * (isTablet ? 0.05 : 0.09)),
         fontSize: px(width * 0.042),
       }}
     >
@@ -230,9 +253,10 @@ function HomeScreen({
   isTablet: boolean;
   onOpen: (screen: AppScreen) => void;
 }) {
-  const columns = isTablet ? 6 : 4;
+  const sideways = width > height;
+  const columns = isTablet ? (sideways ? 9 : 6) : sideways ? 8 : 4;
   const count = isTablet ? 18 : 16;
-  const iconSize = width * (isTablet ? 0.105 : 0.165);
+  const iconSize = Math.min(width, height) * (isTablet ? 0.105 : sideways ? 0.2 : 0.165);
   const apps = APPS.slice(0, count);
 
   return (
@@ -297,7 +321,8 @@ function BrowserApp({
     }
   })();
   const topPad = height * (isTablet ? 0.075 : 0.1);
-  const small = { fontSize: px(width * 0.036) };
+  // Type follows the short side, so it stays readable when the device is on its side.
+  const small = { fontSize: px(Math.min(width, height) * 0.036) };
 
   return (
     <div className="absolute inset-0 z-0 flex flex-col text-black" style={{ paddingTop: px(topPad) }}>

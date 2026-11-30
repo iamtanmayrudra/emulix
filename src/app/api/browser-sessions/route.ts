@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/runtime";
 import { effectiveSubscription, platformGate } from "@/lib/org/runtime";
 import { BrowserSessionFailure, startBrowserSession } from "@/lib/testing/browser-sessions";
 import { BROWSER_UNAVAILABLE_MESSAGE, hasLocalBrowser } from "@/lib/testing/environment";
+import { isNetworkId } from "@/lib/testing/network";
 import { planForUser } from "@/lib/testing/jobs";
 
 /** Picking a device opens a browser on it, so browsing a dozen devices should not hit the limit. */
@@ -20,6 +21,7 @@ const STATUS_BY_CODE: Record<BrowserSessionFailure["code"], number> = {
   not_found: 404,
   input_failed: 409,
   capture_failed: 409,
+  unsupported: 400,
 };
 
 export async function POST(request: Request) {
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
       url: stringField(body, "url"),
       profileId: stringField(body, "profileId"),
       landscape: body.landscape === true,
+      // An unknown network name is ignored, as an unknown field would be. Whether the plan allows one is checked in the session.
+      network: isNetworkId(body.network) ? body.network : undefined,
       plan: planForUser(effectiveSubscription(user)),
     });
     return NextResponse.json({ session }, { status: 201 });

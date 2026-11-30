@@ -23,6 +23,7 @@ import { canSelectProfile } from "@/lib/entitlements";
 import { DEVICE_PROFILES } from "@/lib/mock-data";
 import type { BugCapture } from "@/lib/testing/bug-report";
 import type { PublicBrowserSession } from "@/lib/testing/browser-sessions";
+import { canRotateProfile, supportsThrottling, type NetworkId } from "@/lib/testing/network";
 
 /**
  * The reference workspace is a light panel. These tokens keep it light even when the OS is in dark mode,
@@ -91,6 +92,10 @@ export default function WebsiteTestPage() {
   const [capturingBug, setCapturingBug] = useState(false);
   /** The DevTools panel is open. It is a Pro feature, so this only ever turns on for a Pro account. */
   const [devtoolsOn, setDevtoolsOn] = useState(false);
+  /** Rotating the device and throttling its network are Pro features. These are what the tester chose; see `rotated` and `activeNetwork` for what applies. */
+  const [landscape, setLandscape] = useState(false);
+  const [network, setNetwork] = useState<NetworkId>("online");
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   /** The address the live page is on, which the browser bars show. */
   const [pageUrl, setPageUrl] = useState(url);
   const urlInputRef = useRef<HTMLInputElement>(null);
@@ -105,6 +110,12 @@ export default function WebsiteTestPage() {
 
   const device: Device = findDevice(profileId) ?? DEVICES[0];
   const restricted = !canSelectProfile(plan, device);
+  const proFeatures = plan === "pro";
+  const canRotate = canRotateProfile(device.id);
+  const throttleSupported = supportsThrottling(device.id);
+  // A Free account, a desktop and a Safari device keep the portrait, unthrottled defaults whatever was chosen before.
+  const rotated = proFeatures && canRotate && landscape;
+  const activeNetwork: NetworkId = proFeatures && throttleSupported ? network : "online";
   // The live browser shows only for the device it was started on.
   const liveSession = started && session && session.profileId === profileId ? session : null;
 
@@ -138,7 +149,12 @@ export default function WebsiteTestPage() {
       const response = await fetch("/api/browser-sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: target, profileId: chosenProfile, landscape: false }),
+        body: JSON.stringify({
+          url: target,
+          profileId: chosenProfile,
+          landscape: plan === "pro" && landscape && canRotateProfile(chosenProfile),
+          network: plan === "pro" && supportsThrottling(chosenProfile) ? network : "online",
+        }),
       });
       const data = (await response.json().catch(() => ({}))) as ApiError & { session?: PublicBrowserSession };
       if (launch !== launchRef.current) {
@@ -252,6 +268,36 @@ export default function WebsiteTestPage() {
         body: JSON.stringify(body),
       }).catch(() => undefined);
     }
+    /**
+     * Applies a rotation or a network choice. Without a live browser it only records the choice, which the next test uses.
+     * With one, the server applies it and answers with the session's new state, which is what the page then shows.
+     */
+    async function changeSession(change: { landscape?: boolean; network?: NetworkId }, applyLive: (session: PublicBrowserSession) => void, applyLocal: () => void) {
+      if (!liveId) {
+        applyLocal();
+        return;
+      }
+      try {
+        const response = await fetch(`/api/browser-sessions/${liveId}/settings`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(change),
+        });
+        const data = (await response.json().catch(() => ({}))) as ApiError & { session?: PublicBrowserSession };
+        // The tester may have stopped or switched device meanwhile. Drop an answer for a session that is gone.
+        if (sessionRef.current !== liveId) return;
+        if (response.ok && data.session) {
+          setSession(data.session);
+          applyLive(data.session);
+        } else if (data.error === "plan_required") {
+          setUpgrade({ title: "This needs Pro", message: data.message ?? "Upgrade to Pro to use this." });
+        } else {
+          setSettingsError(data.message ?? "That change could not be applied. Try again.");
+        }
+      } catch {
+        if (sessionRef.current === liveId) setSettingsError("Network error. Check your connection and try again.");
+      }
+    }
     async function captureBug() {
       if (!liveId) return;
       setCapturingBug(true);
@@ -293,8 +339,29 @@ export default function WebsiteTestPage() {
         }
       },
       devtoolsAllowed,
+      landscape: rotated,
+      rotate: () => {
+        setSettingsError(null);
+        if (!proFeatures) {
+          setUpgrade({ title: "Rotating needs Pro", message: "Upgrade to Pro to turn a phone or tablet on its side and test its landscape layout." });
+        } else if (canRotate) {
+          void changeSession({ landscape: !landscape }, (next) => setLandscape(next.landscape), () => setLandscape(!landscape));
+        }
+      },
+      network: activeNetwork,
+      setNetwork: (next) => {
+        setSettingsError(null);
+        if (!proFeatures) {
+          setUpgrade({ title: "Network throttling needs Pro", message: "Upgrade to Pro to slow the connection and see how the page behaves on 4G, 3G or offline." });
+        } else if (throttleSupported) {
+          void changeSession({ network: next }, (changed) => setNetwork(changed.network), () => setNetwork(next));
+        }
+      },
+      proFeatures,
+      throttleSupported,
+      settingsError,
     };
-  },[liveId, capturingBug, devtoolsVisible, devtoolsAllowed]);
+  }, [liveId, capturingBug, devtoolsVisible, devtoolsAllowed, rotated, activeNetwork, proFeatures, canRotate, throttleSupported, landscape, settingsError]);
 
   /** The star in the address bar saves the address to the account, or removes it again. */
   async function toggleStar() {
