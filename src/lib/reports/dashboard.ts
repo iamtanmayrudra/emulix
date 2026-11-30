@@ -1,4 +1,5 @@
 import type { JobStatus, TestJob } from "@/lib/mock-data";
+import { normalizeSiteUrl } from "@/lib/sites/normalize";
 import { listReports, type ReportEntry } from "./index";
 
 /**
@@ -54,4 +55,56 @@ export function dashboardTotals(userId: string, now: Date = new Date()): Dashboa
     // A test that could not start (the app would not install, or the server had no room) does not use up a test.
     apkUploadsThisPeriod: entries.filter((entry) => entry.kind === "apk" && entry.status !== "failed" && entry.startedAt.slice(0, 7) === month).length,
   };
+}
+
+export type AuditTrend = {
+  /** The audited address. */
+  target: string;
+  /** Mobile or desktop: the same page scores differently on each, so they are tracked apart. */
+  formFactor: "Mobile" | "Desktop";
+  latest: number;
+  /** The score before the latest one, or null for the first audit of this page. */
+  previous: number | null;
+  /** latest minus previous, or null for the first audit. */
+  delta: number | null;
+  /** Overall scores, oldest first, at most `HISTORY_LENGTH`. */
+  history: number[];
+  runs: number;
+  lastRunAt: string;
+};
+
+const HISTORY_LENGTH = 8;
+
+/**
+ * How each audited page is scoring over time: the newest overall score, the change since the audit before it, and a short
+ * history to draw. Only audits that finished with a result count, and one page on mobile and on desktop are two lines.
+ * Pages are listed by when they were last audited, newest first.
+ */
+export function auditTrends(userId: string, limit = 4): AuditTrend[] {
+  const groups = new Map<string, ReportEntry[]>();
+  for (const entry of ownEntries(userId)) {
+    if (entry.kind !== "audit" || entry.status !== "completed" || !entry.audit) continue;
+    const key = `${normalizeSiteUrl(entry.target) ?? entry.target}|${entry.device}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+
+  const trends: AuditTrend[] = [];
+  for (const runs of groups.values()) {
+    // listReports is newest first, so reverse for the history and take the head for the latest.
+    const oldestFirst = [...runs].reverse();
+    const scores = oldestFirst.map((run) => run.audit!.overall);
+    const latest = scores[scores.length - 1];
+    const previous = scores.length > 1 ? scores[scores.length - 2] : null;
+    trends.push({
+      target: runs[0].target,
+      formFactor: runs[0].device.startsWith("Desktop") ? "Desktop" : "Mobile",
+      latest,
+      previous,
+      delta: previous === null ? null : latest - previous,
+      history: scores.slice(-HISTORY_LENGTH),
+      runs: runs.length,
+      lastRunAt: runs[0].startedAt,
+    });
+  }
+  return trends.sort((a, b) => b.lastRunAt.localeCompare(a.lastRunAt)).slice(0, limit);
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GaugeIcon, GlobeIcon, PhoneIcon } from "@/components/device-lab/icons";
 import { reportsToCsv } from "@/lib/reports/csv";
+import { toolLink } from "@/lib/sites/normalize";
 import type { ReportEntry, ReportKind, ReportStatus } from "@/lib/reports";
 
 type KindFilter = "all" | ReportKind;
@@ -244,8 +245,16 @@ function Detail({ entry, onClose, onRemove }: { entry: ReportEntry; onClose: () 
           <div className="flex flex-wrap gap-3 border-t border-border pt-4">
             <button type="button" onClick={() => void copy(entry.target)} className={BUTTON}>{copied ? "Copied" : "Copy address"}</button>
             {!entry.sample && (
-              <Link href={entry.kind === "audit" ? "/optimize" : "/test"} className={BUTTON}>
-                {entry.kind === "audit" ? "Run another audit" : "Test again"}
+              <Link
+                href={entry.kind === "apk" ? "/apk" : toolLink(entry.kind === "audit" ? "optimize" : "test", entry.target)}
+                className={BUTTON}
+              >
+                {entry.kind === "audit" ? "Run this audit again" : "Test again"}
+              </Link>
+            )}
+            {!entry.sample && entry.kind === "website" && (
+              <Link href={toolLink("optimize", entry.target)} className={BUTTON}>
+                Audit this page
               </Link>
             )}
             {!entry.sample && (

@@ -23,6 +23,8 @@ type DraftState =
   | { status: "done"; usage: AiUsage }
   | { status: "error"; error: AiErrorBody };
 
+type SaveState = { status: "idle" } | { status: "saving" } | { status: "saved" } | { status: "error"; message: string };
+
 /** Larger screenshots are left out of the AI request; the server would drop them anyway. */
 const MAX_AI_SCREENSHOT_LENGTH = 4_000_000;
 
@@ -48,6 +50,7 @@ export function BugCapturePanel({ capture, onClose }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [draft, setDraft] = useState<DraftState>({ status: "idle" });
+  const [saved, setSaved] = useState<SaveState>({ status: "idle" });
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Put focus back where it was, so keyboard users land on the menu again after closing.
@@ -77,6 +80,26 @@ export function BugCapturePanel({ capture, onClose }: Props) {
     setTitle(drafted.title.slice(0, MAX_BUG_TITLE_LENGTH));
     setDescription(`**Severity:** ${drafted.severity}\n\n${drafted.description}`.slice(0, MAX_BUG_DESCRIPTION_LENGTH));
     setDraft({ status: "done", usage });
+  }
+
+  /** Keeps the bug in the account, so it can be reopened, marked resolved and downloaded later from the Bugs page. */
+  async function saveToAccount() {
+    setSaved({ status: "saving" });
+    try {
+      const response = await fetch("/api/bugs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ capture, title, description }),
+      });
+      if (response.ok) {
+        setSaved({ status: "saved" });
+        return;
+      }
+      const data = (await response.json().catch(() => ({}))) as { message?: string };
+      setSaved({ status: "error", message: data.message ?? "The bug could not be saved. Try again." });
+    } catch {
+      setSaved({ status: "error", message: "Network error. Check your connection and try again." });
+    }
   }
 
   function saveBlob(blob: Blob, filename: string) {
@@ -238,7 +261,30 @@ export function BugCapturePanel({ capture, onClose }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-4 py-3">
-          <p className="mr-auto text-xs text-muted">Saved on your device only. Nothing is shared.</p>
+          <div aria-live="polite" className="mr-auto min-w-0 text-xs">
+            {saved.status === "saved" ? (
+              <p className="font-medium text-success">
+                Saved to your account.{" "}
+                <Link href="/bugs" className="underline">
+                  Open Bugs
+                </Link>
+              </p>
+            ) : saved.status === "error" ? (
+              <p role="alert" className="font-medium text-danger">
+                {saved.message}
+              </p>
+            ) : (
+              <p className="text-muted">Downloads stay on your device. Save to account keeps it on the Bugs page.</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => void saveToAccount()}
+            disabled={saved.status === "saving" || saved.status === "saved"}
+            className={`${buttonClass} disabled:opacity-60`}
+          >
+            {saved.status === "saving" ? "Saving…" : saved.status === "saved" ? "Saved" : "Save to account"}
+          </button>
           <button type="button" onClick={() => void downloadScreenshot()} className={buttonClass}>
             Download screenshot
           </button>

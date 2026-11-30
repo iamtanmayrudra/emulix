@@ -12,6 +12,8 @@ type Props = {
   subscription: SubscriptionStatus;
   signingOut: boolean;
   onSignOut: () => void;
+  /** Opens the search and jump-to box. */
+  onSearch: () => void;
 };
 
 const ICON_BUTTON =
@@ -24,7 +26,7 @@ const TEXT_LINK =
  * Right side of the top bar: team, pricing, help, notifications, search, and the profile menu.
  * Features that are not built yet are shown disabled, so nothing pretends to work.
  */
-export function HeaderActions({ userName, plan, subscription, signingOut, onSignOut }: Props) {
+export function HeaderActions({ userName, plan, subscription, signingOut, onSignOut, onSearch }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -131,7 +133,7 @@ export function HeaderActions({ userName, plan, subscription, signingOut, onSign
         )}
       </div>
 
-      <button type="button" disabled title="Search is not built yet" aria-label="Search" className={ICON_BUTTON}>
+      <button type="button" onClick={onSearch} title="Search and jump to (Ctrl+K)" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" className={ICON_BUTTON}>
         <IconSearch />
       </button>
 

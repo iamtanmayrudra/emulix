@@ -55,7 +55,10 @@ Tracks progress against the phases in the [master plan](website_mobile_testing_p
   "Draft with AI" in the bug capture panel (`POST /api/ai/bug-draft`) and "Explain" on failing DevTools rows
   (`POST /api/ai/explain`). Needs `ANTHROPIC_API_KEY`. Not yet done: the AI allowance in the dashboard and profile usage
   meters, and the pricing-page copy.
-- [ ] Save captured bugs to the account (reports page) and send them to an issue tracker
+- [x] Save captured bugs to the account: "Save to account" in the bug capture panel posts to `POST /api/bugs`, and the Bugs page (`/bugs`) lists, opens, resolves, edits and deletes them, with the Markdown report and screenshot downloads. Up to 30 per user, held in memory like the other stores. Source: `src/lib/bugs/store.ts`, `src/app/api/bugs/`, `src/components/bugs/`.
+- [ ] Send saved bugs to an issue tracker
+- [x] Saved sites: the address-bar star and the dashboard panel keep up to 50 addresses (`src/lib/sites/`, `/api/sites`), and `/test?url=…&device=…` and `/optimize?url=…` prefill the form (they never start a run).
+- [x] Search and jump-to box (Ctrl+K), dashboard score trends per audited page, and test-again shortcuts on the Reports page.
 - [ ] Run history persisted in the database and shown on the reports page (reports still use mock data)
 - [ ] Projects
 - [ ] Browser worker with isolation, timeouts, and cleanup

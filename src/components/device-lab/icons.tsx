@@ -22,6 +22,15 @@ export function StarIcon({ className, filled = false }: IconProps & { filled?: b
   );
 }
 
+export function BugIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="8" y="8" width="8" height="11" rx="4" />
+      <path d="M9.5 8a2.5 2.5 0 0 1 5 0M4 11h4M16 11h4M4 17h4M16 17h4M5.5 6.5L8 9M18.5 6.5L16 9M12 11v8" />
+    </svg>
+  );
+}
+
 export function ClockIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className}>

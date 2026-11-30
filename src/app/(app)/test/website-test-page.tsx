@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { usePlan } from "@/components/plan-context";
+import { SavedSitesBar } from "@/components/sites/saved-sites-bar";
+import { useSavedSites } from "@/components/sites/use-saved-sites";
+import { prefillUrl } from "@/lib/sites/normalize";
 import { BrowserControlsContext, type BrowserControls } from "@/components/device-lab/browser-controls";
 import { BrowserToolbar } from "@/components/device-lab/browser-toolbar";
 import { BugCapturePanel } from "@/components/device-lab/bug-capture-panel";
@@ -63,11 +67,19 @@ function closeSession(id: string) {
 
 export default function WebsiteTestPage() {
   const { plan } = usePlan();
-  const [url, setUrl] = useState("https://");
+  // A shortcut such as `/test?url=https://example.com&device=iphone-14` only fills the form. It never starts a test.
+  const params = useSearchParams();
+  const [url, setUrl] = useState(() => prefillUrl(params.get("url")) ?? "https://");
+  const saved = useSavedSites();
+  const [starError, setStarError] = useState<string | null>(null);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [profileId, setProfileId] = useState(DEVICE_PROFILES[0].id);
-  const [starred, setStarred] = useState(false);
+  const [profileId, setProfileId] = useState(() => {
+    const requested = findDevice(params.get("device") ?? "");
+    return requested && canSelectProfile(plan, requested) ? requested.id : DEVICE_PROFILES[0].id;
+  });
+  const savedSite = saved.find(url);
+  const starred = savedSite !== undefined;
   const [started, setStarted] = useState(false);
   /** A device screen is open. With a running test, it makes the page a full-width session instead of a card. */
   const [deviceOpen, setDeviceOpen] = useState(false);
@@ -284,6 +296,22 @@ export default function WebsiteTestPage() {
     };
   },[liveId, capturingBug, devtoolsVisible, devtoolsAllowed]);
 
+  /** The star in the address bar saves the address to the account, or removes it again. */
+  async function toggleStar() {
+    setStarError(null);
+    if (savedSite) {
+      setStarError(await saved.remove(savedSite.id));
+      return;
+    }
+    try {
+      new URL(url.trim());
+    } catch {
+      setStarError("Enter a full address, including https://, before saving it.");
+      return;
+    }
+    setStarError(await saved.save(url.trim()));
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -390,9 +418,15 @@ export default function WebsiteTestPage() {
               onUrlChange={setUrl}
               urlError={urlError}
               starred={starred}
-              onToggleStar={() => setStarred((value) => !value)}
+              onToggleStar={() => void toggleStar()}
               inputRef={urlInputRef}
             />
+            {starError && (
+              <p role="alert" className="px-4 pb-2 text-sm font-medium text-danger">
+                {starError}
+              </p>
+            )}
+            <SavedSitesBar sites={saved.sites} currentUrl={url} onPick={setUrl} />
           </>
         )}
 

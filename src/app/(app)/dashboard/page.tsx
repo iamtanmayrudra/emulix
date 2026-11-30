@@ -11,14 +11,16 @@ import {
   PhoneIcon,
   ReportIcon,
 } from "@/components/device-lab/icons";
-import { MockNotice } from "@/components/mock-notice";
+import { AuditTrends, OpenBugs } from "@/components/dashboard-insights";
+import { SavedSitesPanel } from "@/components/sites/saved-sites-panel";
+import { listBugs } from "@/lib/bugs/store";
 import { DashboardSkeleton } from "@/components/skeleton";
 import { getCurrentUser } from "@/lib/auth/runtime";
 import { DEVICES } from "@/lib/device-lab/devices";
 import { canSelectProfile, planForStatus } from "@/lib/entitlements";
 import { effectiveSubscription } from "@/lib/org/runtime";
 import { PLAN_LIMITS } from "@/lib/mock-data";
-import { dashboardTotals, recentJobs } from "@/lib/reports/dashboard";
+import { auditTrends, dashboardTotals, recentJobs } from "@/lib/reports/dashboard";
 
 const ACTIONS = [
   {
@@ -54,6 +56,8 @@ async function DashboardPageContent() {
   const totals = user
     ? dashboardTotals(user.id)
     : { total: 0, completed: 0, successRate: 0, auditsThisPeriod: 0, apkUploadsThisPeriod: 0 };
+  const trends = user ? auditTrends(user.id) : [];
+  const bugs = user ? listBugs(user.id) : [];
   const unlocked = DEVICES.filter((device) => canSelectProfile(plan, device)).length;
   const locked = DEVICES.length - unlocked;
   const auditsLeft = Math.max(0, limits.auditsPerPeriod - totals.auditsThisPeriod);
@@ -140,6 +144,16 @@ async function DashboardPageContent() {
         </div>
       </div>
 
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
+          <SavedSitesPanel />
+        </div>
+        <div className="min-w-0 space-y-6">
+          <AuditTrends trends={trends} />
+          <OpenBugs bugs={bugs} />
+        </div>
+      </div>
+
       {plan === "free" && (
         <Link
           href="/checkout"
@@ -157,7 +171,6 @@ async function DashboardPageContent() {
         </Link>
       )}
 
-      <MockNotice>Jobs and usage on this screen are sample data until the backend is connected.</MockNotice>
     </div>
   );
 }

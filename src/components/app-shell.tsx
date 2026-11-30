@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { CommandPalette } from "./command-palette";
 import { Logo } from "./logo";
 import { HeaderActions } from "./header-actions";
 import { SiteFooter } from "./site-footer";
@@ -15,8 +16,11 @@ const NAV_ITEMS = [
   { href: "/apk", label: "APK testing" },
   { href: "/optimize", label: "Optimization" },
   { href: "/reports", label: "Reports" },
+  { href: "/bugs", label: "Bugs" },
   { href: "/profile", label: "Profile & billing" },
 ];
+
+const PALETTE_LINKS = [...NAV_ITEMS, { href: "/pricing", label: "Plans and pricing" }];
 
 /**
  * Dark top bar with horizontal navigation, a light content area, and a user menu on the right.
@@ -27,6 +31,19 @@ export function AppShell({ children, userName }: { children: ReactNode; userName
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const { plan, subscription } = usePlan();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K or Cmd+K opens the search box from anywhere in the app.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   async function signOut() {
     setSigningOut(true);
@@ -70,9 +87,11 @@ export function AppShell({ children, userName }: { children: ReactNode; userName
             subscription={subscription}
             signingOut={signingOut}
             onSignOut={signOut}
+            onSearch={() => setPaletteOpen(true)}
           />
         </div>
       </header>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} links={PALETTE_LINKS} />
       {workspace ? (
         <main className="flex min-h-0 flex-1">
           <div className="flex min-h-0 w-full flex-1">{children}</div>

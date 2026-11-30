@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import type { AuditResult, FormFactor } from "@/lib/audit/summary";
+import { prefillUrl } from "@/lib/sites/normalize";
 
 /** Icons are 24-unit outlines drawn in white on a gradient tile. */
 const ICONS = {
@@ -435,7 +437,9 @@ function FindingCard({ finding, index }: { finding: Finding; index: number }) {
 }
 
 export default function OptimizePage() {
-  const [url, setUrl] = useState("https://");
+  // `/optimize?url=https://example.com` only fills the address. It never starts an audit.
+  const params = useSearchParams();
+  const [url, setUrl] = useState(() => prefillUrl(params.get("url")) ?? "https://");
   const [formFactor, setFormFactor] = useState<FormFactor>("mobile");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);

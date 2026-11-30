@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import {
+  BugIcon,
   DesktopIcon,
   GaugeIcon,
   GlobeIcon,
@@ -29,6 +30,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
       { label: "Dashboard", href: "/dashboard", icon: GridIcon },
       { label: "Optimization", href: "/optimize", icon: GaugeIcon },
       { label: "Reports", href: "/reports", icon: ReportIcon },
+      { label: "Bugs", href: "/bugs", icon: BugIcon },
     ],
   },
 ];

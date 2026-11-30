@@ -15,7 +15,10 @@ Storage, email, billing, and APK testing are still stand-ins. See [Services](#se
   scores, Core Web Vitals, and ranked findings, each with the failing items, fix steps, a code example,
   and a link to the guide.
 - **Accounts:** sign-up, email verification, sign-in with lockout, password reset, and protected routes.
-- **Dashboard:** plan, usage, recent jobs, and quick actions.
+- **Dashboard:** plan, usage, recent jobs, saved sites, audit score trends, open bugs, and quick actions.
+- **Saved sites:** star an address in the Website testing bar, or add one on the dashboard, then test or audit it in one click.
+- **Bugs:** capture a bug in a live session and keep it on the Bugs page with its screenshot and evidence.
+- **Search (Ctrl+K or Cmd+K):** jump to any page or saved site, or type an address to test or audit it.
 
 ## Services
 
@@ -97,7 +100,8 @@ To run every feature, including live devices and audits, on a server, see [docs/
 | `/dashboard` | Plan, usage, recent jobs, quick actions | Yes |
 | `/test` | Website testing with live device browsers | Yes |
 | `/apk` | APK upload checks (nothing is uploaded or run) | Yes |
-| `/reports` | Job history | Yes |
+| `/reports` | Job history, with "test again" and "audit this page" shortcuts | Yes |
+| `/bugs` | Bugs saved from live sessions: filter, resolve, edit notes, download | Yes |
 | `/profile`, `/checkout` | Profile, billing, and the simulated checkout | Yes |
 
 ## Device photos
