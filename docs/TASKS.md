@@ -50,11 +50,21 @@ Tracks progress against the phases in the [master plan](website_mobile_testing_p
   throttled) or changed live. A Free account sees a "Pro" badge and the upgrade prompt, and the plan is checked on the server
   for every start and every change. Source: `src/lib/testing/network.ts`, `updateBrowserSession` in
   `src/lib/testing/browser-sessions.ts`, `POST /api/browser-sessions/:id/settings`, `src/components/device-lab/device-detail.tsx`.
+- [x] DevTools Elements tab (Pro only): the first tab of the DevTools panel shows the live page's DOM as a tree (up to 1,500
+  nodes and 40 levels deep; larger pages are cut off and the tab says so), with the opening and closing tags coloured as in
+  Chrome, `<html>` and `<body>` open by default, a filter box (tag, attribute or text), arrow-key navigation, and a breadcrumb.
+  Selecting an element shows its box model, attributes, computed styles and markup (with a copy button), and outlines it over
+  the live picture on the device. "Select an element" (the arrow-in-square button) turns the next click on the device into a
+  pick instead of a click on the page. The tree refreshes every 4 seconds while the tab is showing, and an unchanged page
+  costs a few bytes (a fingerprint is compared on the server). Read-only: it cannot edit the DOM or styles, and it does not
+  show iframe or shadow DOM contents. The plan is checked on the server for every read. Source: `src/lib/testing/elements.ts`,
+  `getElements` and `getElementDetails` in `src/lib/testing/browser-sessions.ts`, `GET /api/browser-sessions/:id/elements`,
+  `src/components/device-lab/devtools-elements.tsx`.
 - [x] DevTools (Pro only): the session menu's DevTools item opens a Chrome-style panel for the live page: a Console tab
   (level menu, filter, source `file:line`, collapsible stack traces) and a Network tab (type filters, Name/Status/Type/
   Size/Time/Waterfall columns, a Headers pane with the General section, and a requests/transferred/finish status bar).
   It follows the OS light or dark setting, can be resized by dragging its top edge, and shows the newest 200 console
-  messages and requests. Not in it: Elements, Sources, other tabs, request and response headers or bodies, the
+  messages and requests. Not in it: Sources, other tabs, request and response headers or bodies, the
   initiator column, and a console prompt. A Free account sees a "Pro" badge and the
   upgrade prompt instead. The plan is checked on the server for every read, so the panel cannot be switched on from the
   browser alone. Source: `src/lib/testing/devtools.ts`, `GET /api/browser-sessions/:id/devtools`,

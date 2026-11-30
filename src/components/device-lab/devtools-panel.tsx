@@ -5,7 +5,9 @@ import { postAi } from "@/lib/ai/client";
 import type { ExplainResponse, ExplainTarget } from "@/lib/ai/types";
 import type { DevtoolsSnapshot } from "@/lib/testing/devtools";
 import { consoleLevel } from "@/lib/testing/devtools-format";
+import type { ElementDetails, ViewportRect } from "@/lib/testing/elements";
 import { DevtoolsConsole } from "./devtools-console";
+import { DevtoolsElements } from "./devtools-elements";
 import { DevtoolsNetwork } from "./devtools-network";
 import { CloseIcon, ErrorIcon, WarningIcon, type ExplainControls, type ExplainState } from "./devtools-parts";
 
@@ -14,7 +16,7 @@ const DEFAULT_HEIGHT = 300;
 const MIN_HEIGHT = 160;
 const KEYBOARD_STEP = 24;
 
-type Tab = "console" | "network";
+type Tab = "elements" | "console" | "network";
 
 type Props = {
   /** The live browser session to inspect, or null before a test has started. */
@@ -22,6 +24,13 @@ type Props = {
   onClose: () => void;
   /** The server refused the log because the account is not on Pro (for example, the subscription ended). */
   onPlanRequired: (message: string) => void;
+  /** "Select an element" is on: the next click on the device picks an element. Owned by the page, which reads the clicks. */
+  inspecting: boolean;
+  onInspectingChange: (on: boolean) => void;
+  /** Where to outline the selected element over the live picture. */
+  onHighlight: (rect: ViewportRect | null) => void;
+  /** The element the tester picked on the device. */
+  picked: { seq: number; element: ElementDetails } | null;
 };
 
 function maxHeight(): number {
@@ -44,8 +53,14 @@ const tabClass = (active: boolean) =>
  * and a Network tab, and an edge you can drag to resize. It is only rendered for Pro accounts, and the server checks the
  * plan again on every request for the log. Entries are kept by the server; "Clear" only hides what has been shown so far.
  */
-export function DevtoolsPanel({ sessionId, onClose, onPlanRequired }: Props) {
+export function DevtoolsPanel({ sessionId, onClose, onPlanRequired, inspecting, onInspectingChange, onHighlight, picked }: Props) {
   const [tab, setTab] = useState<Tab>("console");
+
+  function showTab(next: Tab) {
+    // Picking only makes sense while the Elements tab is the one in view.
+    if (next !== "elements") onInspectingChange(false);
+    setTab(next);
+  }
   const [snapshot, setSnapshot] = useState<DevtoolsSnapshot | null>(null);
   const [ended, setEnded] = useState(false);
   const [height, setHeight] = useState(DEFAULT_HEIGHT);
@@ -170,10 +185,13 @@ export function DevtoolsPanel({ sessionId, onClose, onPlanRequired }: Props) {
 
       <div className="flex h-7 shrink-0 items-stretch border-b border-[var(--dt-border)] bg-[var(--dt-toolbar)]">
         <div role="tablist" aria-label="DevTools panels" className="flex items-stretch">
-          <button type="button" role="tab" aria-selected={tab === "console"} onClick={() => setTab("console")} className={tabClass(tab === "console")}>
+          <button type="button" role="tab" aria-selected={tab === "elements"} onClick={() => showTab("elements")} className={tabClass(tab === "elements")}>
+            Elements
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "console"} onClick={() => showTab("console")} className={tabClass(tab === "console")}>
             Console
           </button>
-          <button type="button" role="tab" aria-selected={tab === "network"} onClick={() => setTab("network")} className={tabClass(tab === "network")}>
+          <button type="button" role="tab" aria-selected={tab === "network"} onClick={() => showTab("network")} className={tabClass(tab === "network")}>
             Network
           </button>
         </div>
@@ -200,7 +218,19 @@ export function DevtoolsPanel({ sessionId, onClose, onPlanRequired }: Props) {
         </div>
       </div>
 
-      {/* Both tabs stay mounted, so each keeps its filters, scroll position and selection while the other is shown. */}
+      {/* The tabs stay mounted, so each keeps its filters, scroll position and selection while another is shown. */}
+      <div role="tabpanel" aria-label="Elements" hidden={tab !== "elements"} className="min-h-0 flex-1 flex-col data-[visible=true]:flex" data-visible={tab === "elements"}>
+        <DevtoolsElements
+          sessionId={sessionId}
+          active={tab === "elements"}
+          emptyMessage={!sessionId ? "Start a test to inspect the page's elements." : null}
+          inspecting={inspecting}
+          onInspectingChange={onInspectingChange}
+          onHighlight={onHighlight}
+          picked={picked}
+          onPlanRequired={onPlanRequired}
+        />
+      </div>
       <div role="tabpanel" aria-label="Console" hidden={tab !== "console"} className="min-h-0 flex-1 flex-col data-[visible=true]:flex" data-visible={tab === "console"}>
         <DevtoolsConsole
           entries={consoleEntries}

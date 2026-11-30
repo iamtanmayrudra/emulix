@@ -56,6 +56,11 @@ type Props = {
   label: string;
   /** Called with the page's current address whenever it changes. Pass a stable setter. */
   onPageUrl?: (url: string) => void;
+  /** "Select an element" is on: a press is reported to `onInspect` instead of being sent to the page. */
+  inspecting?: boolean;
+  onInspect?: (position: { x: number; y: number }) => void;
+  /** An element to outline over the picture, as 0 to 1 of the page's width and height. */
+  highlight?: { x: number; y: number; width: number; height: number } | null;
 };
 
 type InputResponse = { control?: PageControl };
@@ -86,7 +91,7 @@ const PICKER_LABELS: Record<Extract<PageControl, { kind: "value" }>["inputType"]
  * device shows its own for them and writes the choice back to the page.
  * Frames are polled as JPEGs. Input is sent in order, one request at a time.
  */
-export function LiveBrowser({ sessionId, label, onPageUrl }: Props) {
+export function LiveBrowser({ sessionId, label, onPageUrl, inspecting = false, onInspect, highlight = null }: Props) {
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -206,6 +211,11 @@ export function LiveBrowser({ sessionId, label, onPageUrl }: Props) {
     setControl(null);
     const position = pagePosition(imageRef.current, event.clientX, event.clientY);
     if (!position) return;
+    // Picking an element: the press selects it in DevTools and does not reach the page, so nothing on the page is triggered.
+    if (inspecting) {
+      onInspect?.(position);
+      return;
+    }
     // The browser counts quick presses in a row, which is what makes a double click select a word.
     const clickCount = Math.min(3, Math.max(1, event.detail || 1));
     pressed.current = { clickCount };
@@ -214,7 +224,8 @@ export function LiveBrowser({ sessionId, label, onPageUrl }: Props) {
   }
 
   function handleMouseMove(event: ReactMouseEvent<HTMLDivElement>) {
-    if (moveInFlight.current) return;
+    // While picking, hovering must not trigger the page's own hover effects.
+    if (inspecting || moveInFlight.current) return;
     const now = performance.now();
     if (now - lastMoveAt.current < MOVE_INTERVAL_MS) return;
     const position = pagePosition(imageRef.current, event.clientX, event.clientY);
@@ -335,7 +346,7 @@ export function LiveBrowser({ sessionId, label, onPageUrl }: Props) {
       onMouseMove={handleMouseMove}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
-      className="absolute inset-0 overflow-hidden bg-white focus-visible:outline-2 focus-visible:outline-accent"
+      className={`absolute inset-0 overflow-hidden bg-white focus-visible:outline-2 focus-visible:outline-accent ${inspecting ? "cursor-crosshair" : ""}`}
     >
       {ended ? (
         <p role="status" className="flex h-full items-center justify-center p-4 text-center text-xs text-neutral-500">
@@ -345,14 +356,30 @@ export function LiveBrowser({ sessionId, label, onPageUrl }: Props) {
         // The frame is the device's full viewport, which is taller than the page area between the browser's bars. It fills
         // the width and is anchored to the top, so there are no bands at the sides. The lower part is reached by scrolling,
         // as on a real phone. Not object-contain: that would shrink the page to fit the height and leave gaps.
-        // eslint-disable-next-line @next/next/no-img-element -- frames are object URLs from our own API
-        <img
-          ref={imageRef}
-          src={frameUrl}
-          alt=""
-          draggable={false}
-          className="block h-auto w-full max-w-none select-none"
-        />
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element -- frames are object URLs from our own API */}
+          <img
+            ref={imageRef}
+            src={frameUrl}
+            alt=""
+            draggable={false}
+            className="block h-auto w-full max-w-none select-none"
+          />
+          {/* The element selected in DevTools. It sits over the picture, so it matches the picture at any size. */}
+          {highlight && (
+            <span
+              aria-hidden="true"
+              data-element-highlight=""
+              className="pointer-events-none absolute border border-[#4a90d9] bg-[rgb(111_168_220/0.66)]"
+              style={{
+                left: `${highlight.x * 100}%`,
+                top: `${highlight.y * 100}%`,
+                width: `${highlight.width * 100}%`,
+                height: `${highlight.height * 100}%`,
+              }}
+            />
+          )}
+        </div>
       ) : (
         <LoadingRegion label={`Loading ${label}`} className="flex h-full w-full flex-col gap-3 bg-white p-4">
           <p className="text-center text-xs text-neutral-500">Loading {label}…</p>

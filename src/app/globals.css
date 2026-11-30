@@ -476,6 +476,10 @@ body {
   --dt-info: #1a73e8;
   --dt-ok: #188038;
   --dt-bar: #4c8bf5;
+  --dt-tag: #881280;
+  --dt-attr-name: #994500;
+  --dt-attr-value: #1a1aa6;
+  --dt-comment: #236e25;
   --dt-mono: Menlo, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   color-scheme: light;
 }
@@ -502,6 +506,10 @@ body {
     --dt-info: #8ab4f8;
     --dt-ok: #81c995;
     --dt-bar: #8ab4f8;
+    --dt-tag: #5db0d7;
+    --dt-attr-name: #9bbbdc;
+    --dt-attr-value: #f29766;
+    --dt-comment: #6a9955;
     color-scheme: dark;
   }
 }

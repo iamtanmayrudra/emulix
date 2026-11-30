@@ -16,6 +16,20 @@ import {
   type DevtoolsRequest,
   type DevtoolsSnapshot,
 } from "./devtools";
+import {
+  DETAIL_STYLES,
+  MAX_ATTRIBUTES,
+  MAX_ATTRIBUTE_VALUE,
+  MAX_ELEMENT_DEPTH,
+  MAX_ELEMENT_NODES,
+  MAX_NODE_TEXT,
+  MAX_OUTER_HTML,
+  parsePath,
+  selectorLabel,
+  type ElementDetails,
+  type ElementNode,
+  type ElementsSnapshot,
+} from "./elements";
 import { canRotateProfile, DEFAULT_NETWORK, emulationParams, isNetworkId, supportsThrottling, type NetworkId } from "./network";
 import { guardPublicRequests } from "./route-guard";
 import { isWebkit, webkitLauncher } from "./webkit-engines";
@@ -917,5 +931,220 @@ function toPublic(session: LiveSession): PublicBrowserSession {
     network: session.network,
     status: session.status,
     createdAt: new Date(session.createdAt).toISOString(),
+  };
+}
+
+/**
+ * Reads the live page's DOM for the DevTools Elements tab. Pro only: the caller checks the plan. The tree is cut off at
+ * a fixed number of nodes and depth, so a huge page cannot make an answer without limit.
+ */
+export async function getElements(userId: string, id: string): Promise<ElementsSnapshot> {
+  const session = ownedSession(userId, id);
+  if (!session || session.status !== "live") throw new BrowserSessionFailure("not_found", "That browser session has ended.");
+  // Reading the page counts as activity, so an open tab keeps its session from timing out as idle.
+  session.lastActivityAt = Date.now();
+  try {
+    const read = await session.page.evaluate(snapshotDom, {
+      maxNodes: MAX_ELEMENT_NODES,
+      maxDepth: MAX_ELEMENT_DEPTH,
+      maxAttrs: MAX_ATTRIBUTES,
+      maxValue: MAX_ATTRIBUTE_VALUE,
+      maxText: MAX_NODE_TEXT,
+    });
+    if (!read.root) throw new Error("no document");
+    return { url: session.page.url(), title: session.title, root: read.root as ElementNode, nodeCount: read.count, truncated: read.truncated };
+  } catch {
+    // The page may be in the middle of a navigation. The tab tries again on its next refresh.
+    throw new BrowserSessionFailure("input_failed", "The page could not be read. It may still be loading.");
+  }
+}
+
+/**
+ * Details of one element, found by its path in the tree or by a point on the screen (0 to 1 of the viewport), which is how
+ * "Select an element" picks one. Pro only: the caller checks the plan.
+ */
+export async function getElementDetails(userId: string, id: string, target: { path: string } | { x: number; y: number }): Promise<ElementDetails> {
+  const session = ownedSession(userId, id);
+  if (!session || session.status !== "live") throw new BrowserSessionFailure("not_found", "That browser session has ended.");
+
+  let args: { path?: number[]; point?: { x: number; y: number } };
+  if ("path" in target) {
+    const path = parsePath(target.path);
+    if (!path) throw new BrowserSessionFailure("invalid_input", "That is not an element address.");
+    args = { path };
+  } else {
+    if (!isUnitInterval(target.x) || !isUnitInterval(target.y)) throw new BrowserSessionFailure("invalid_input", "Position is outside the page.");
+    args = { point: { x: target.x, y: target.y } };
+  }
+  session.lastActivityAt = Date.now();
+
+  let found: Awaited<ReturnType<typeof describeElement>>;
+  try {
+    found = await session.page.evaluate(describeElement, {
+      ...args,
+      styleNames: [...DETAIL_STYLES],
+      maxHtml: MAX_OUTER_HTML,
+      maxAttrs: MAX_ATTRIBUTES,
+      maxValue: MAX_ATTRIBUTE_VALUE,
+    });
+  } catch {
+    throw new BrowserSessionFailure("input_failed", "The page could not be read. It may still be loading.");
+  }
+  if (!found) throw new BrowserSessionFailure("input_failed", "That element is no longer on the page. Refresh the tree.");
+
+  return {
+    path: found.path,
+    tag: found.tag,
+    attrs: found.attrs,
+    breadcrumb: found.chain.map((item) =>
+      selectorLabel(item.tag, [
+        ["id", item.id],
+        ["class", item.className],
+      ]),
+    ),
+    rect: found.rect,
+    size: found.size,
+    box: found.box,
+    styles: found.styles,
+    html: found.html.slice(0, MAX_OUTER_HTML),
+    htmlTruncated: found.html.length > MAX_OUTER_HTML,
+  };
+}
+
+/**
+ * Runs inside the page. It must stand alone: it can use nothing from this file, only the limits it is given. Walks the
+ * tree from the root element and keeps elements, non-blank text and comments, up to the limits.
+ */
+function snapshotDom(limits: { maxNodes: number; maxDepth: number; maxAttrs: number; maxValue: number; maxText: number }) {
+  let count = 0;
+  let truncated = false;
+
+  function meaningful(node: Node): boolean {
+    if (node.nodeType === 1 || node.nodeType === 8) return true;
+    return node.nodeType === 3 && (node.textContent ?? "").trim() !== "";
+  }
+
+  function walk(node: Node, path: string, depth: number): Record<string, unknown> | null {
+    if (node.nodeType === 1) {
+      const element = node as Element;
+      count += 1;
+      const attrs: [string, string][] = [];
+      const all = element.attributes;
+      for (let index = 0; index < all.length && index < limits.maxAttrs; index += 1) {
+        attrs.push([all[index].name, all[index].value.slice(0, limits.maxValue)]);
+      }
+      const children: Record<string, unknown>[] = [];
+      let hidden = 0;
+      const kids = element.childNodes;
+      for (let index = 0; index < kids.length; index += 1) {
+        if (depth >= limits.maxDepth || count >= limits.maxNodes) {
+          if (meaningful(kids[index])) {
+            hidden += 1;
+            truncated = true;
+          }
+          continue;
+        }
+        const child = walk(kids[index], path + "." + index, depth + 1);
+        if (child) children.push(child);
+      }
+      // localName keeps the case of SVG tags such as linearGradient.
+      return { kind: "element", path, tag: element.localName, attrs, children, hiddenChildren: hidden };
+    }
+    if (node.nodeType === 3) {
+      const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!text) return null;
+      count += 1;
+      return { kind: "text", path, text: text.slice(0, limits.maxText) };
+    }
+    if (node.nodeType === 8) {
+      count += 1;
+      return { kind: "comment", path, text: (node.textContent ?? "").trim().slice(0, limits.maxText) };
+    }
+    return null;
+  }
+
+  const root = document.documentElement ? walk(document.documentElement, "0", 0) : null;
+  return { root, count, truncated };
+}
+
+/** Runs inside the page, like snapshotDom. Describes an element found by path or by point, or returns null. */
+function describeElement(args: {
+  path?: number[];
+  point?: { x: number; y: number };
+  styleNames: string[];
+  maxHtml: number;
+  maxAttrs: number;
+  maxValue: number;
+}) {
+  const root = document.documentElement;
+  let element: Element | null = null;
+  if (args.path) {
+    let node: Node | null = root;
+    for (const index of args.path.slice(1)) node = node ? node.childNodes[index] || null : null;
+    element = node && node.nodeType === 1 ? (node as Element) : null;
+  } else if (args.point) {
+    element = document.elementFromPoint(args.point.x * window.innerWidth, args.point.y * window.innerHeight);
+  }
+  if (!element || !root) return null;
+
+  // Work out the element's address by walking up to the root element.
+  const indexes: number[] = [];
+  const chain: Element[] = [];
+  let current: Element | null = element;
+  while (current && current !== root) {
+    const parent: Node | null = current.parentNode;
+    if (!parent) return null;
+    indexes.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    chain.unshift(current);
+    current = parent.nodeType === 1 ? (parent as Element) : null;
+  }
+  // An element inside a shadow tree does not reach the root, so it has no address.
+  if (current !== root) return null;
+  chain.unshift(root);
+
+  const style = getComputedStyle(element);
+  const box = element.getBoundingClientRect();
+  const width = window.innerWidth || 1;
+  const height = window.innerHeight || 1;
+  const px = (value: string) => parseFloat(value) || 0;
+  const sides = (prefix: string, suffix: string) => ({
+    top: px(style.getPropertyValue(prefix + "-top" + suffix)),
+    right: px(style.getPropertyValue(prefix + "-right" + suffix)),
+    bottom: px(style.getPropertyValue(prefix + "-bottom" + suffix)),
+    left: px(style.getPropertyValue(prefix + "-left" + suffix)),
+  });
+  const border = sides("border", "-width");
+  const padding = sides("padding", "");
+  const round = (value: number) => Math.round(value * 100) / 100;
+
+  const attrs: [string, string][] = [];
+  for (let index = 0; index < element.attributes.length && index < args.maxAttrs; index += 1) {
+    attrs.push([element.attributes[index].name, element.attributes[index].value.slice(0, args.maxValue)]);
+  }
+  const styles: [string, string][] = [];
+  for (const name of args.styleNames) {
+    const value = style.getPropertyValue(name);
+    if (value) styles.push([name, value.slice(0, 120)]);
+  }
+
+  return {
+    path: ["0"].concat(indexes.map(String)).join("."),
+    tag: element.localName,
+    attrs,
+    chain: chain.map((item) => ({ tag: item.localName, id: item.getAttribute("id") || "", className: item.getAttribute("class") || "" })),
+    rect: box.width > 0 || box.height > 0 ? { x: box.left / width, y: box.top / height, width: box.width / width, height: box.height / height } : null,
+    size: { width: round(box.width), height: round(box.height) },
+    box: {
+      margin: sides("margin", ""),
+      border,
+      padding,
+      content: {
+        width: round(Math.max(0, box.width - border.left - border.right - padding.left - padding.right)),
+        height: round(Math.max(0, box.height - border.top - border.bottom - padding.top - padding.bottom)),
+      },
+    },
+    styles,
+    // One character over the limit, so the caller can tell that it was cut.
+    html: element.outerHTML.slice(0, args.maxHtml + 1),
   };
 }

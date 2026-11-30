@@ -23,6 +23,7 @@ import { canSelectProfile } from "@/lib/entitlements";
 import { DEVICE_PROFILES } from "@/lib/mock-data";
 import type { BugCapture } from "@/lib/testing/bug-report";
 import type { PublicBrowserSession } from "@/lib/testing/browser-sessions";
+import type { ElementDetails, ViewportRect } from "@/lib/testing/elements";
 import { canRotateProfile, supportsThrottling, type NetworkId } from "@/lib/testing/network";
 
 /**
@@ -92,6 +93,13 @@ export default function WebsiteTestPage() {
   const [capturingBug, setCapturingBug] = useState(false);
   /** The DevTools panel is open. It is a Pro feature, so this only ever turns on for a Pro account. */
   const [devtoolsOn, setDevtoolsOn] = useState(false);
+  /** The Elements tab's "Select an element" is on, so the next click on the device picks an element. */
+  const [inspecting, setInspecting] = useState(false);
+  /** The selected element's box, outlined over the live picture. */
+  const [highlight, setHighlight] = useState<ViewportRect | null>(null);
+  /** The element just picked on the device, which the Elements tab selects. */
+  const [picked, setPicked] = useState<{ seq: number; element: ElementDetails } | null>(null);
+  const pickSeq = useRef(0);
   /** Rotating the device and throttling its network are Pro features. These are what the tester chose; see `rotated` and `activeNetwork` for what applies. */
   const [landscape, setLandscape] = useState(false);
   const [network, setNetwork] = useState<NetworkId>("online");
@@ -259,6 +267,32 @@ export default function WebsiteTestPage() {
   }
 
   const liveId = liveSession?.id ?? null;
+  // Picking only applies while DevTools is open, so a click can never be swallowed by a panel that is not there.
+  const picking = devtoolsVisible && inspecting && liveId !== null;
+
+  /** A click on the device while "Select an element" is on: find the element under it and hand it to the Elements tab. */
+  async function handleInspect(position: { x: number; y: number }) {
+    if (!liveId) return;
+    setInspecting(false);
+    try {
+      const response = await fetch(`/api/browser-sessions/${liveId}/elements?x=${position.x}&y=${position.y}`, { cache: "no-store" });
+      const data = (await response.json().catch(() => ({}))) as ApiError & { element?: ElementDetails };
+      if (sessionRef.current !== liveId) return;
+      if (response.status === 403) {
+        handleDevtoolsPlanRequired(data.message ?? "DevTools is available on Pro.");
+        return;
+      }
+      if (!response.ok || !data.element) {
+        setFormError(data.message ?? "That element could not be read. Try again.");
+        return;
+      }
+      pickSeq.current += 1;
+      setPicked({ seq: pickSeq.current, element: data.element });
+    } catch {
+      if (sessionRef.current === liveId) setFormError("Network error. Check your connection and try again.");
+    }
+  }
+
   const controls = useMemo<BrowserControls>(() => {
     function send(body: Record<string, unknown>) {
       if (!liveId) return;
@@ -507,7 +541,15 @@ export default function WebsiteTestPage() {
                 started && submitting ? (
                   <Connecting device={device.name} />
                 ) : liveSession ? (
-                  <LiveBrowser key={liveSession.id} sessionId={liveSession.id} label={liveSession.requestedUrl} onPageUrl={setPageUrl} />
+                  <LiveBrowser
+                    key={liveSession.id}
+                    sessionId={liveSession.id}
+                    label={liveSession.requestedUrl}
+                    onPageUrl={setPageUrl}
+                    inspecting={picking}
+                    onInspect={(position) => void handleInspect(position)}
+                    highlight={devtoolsVisible ? highlight : null}
+                  />
                 ) : undefined
               }
               focused={started}
@@ -544,6 +586,10 @@ export default function WebsiteTestPage() {
             sessionId={liveId}
             onClose={() => setDevtoolsOn(false)}
             onPlanRequired={handleDevtoolsPlanRequired}
+            inspecting={inspecting}
+            onInspectingChange={setInspecting}
+            onHighlight={setHighlight}
+            picked={picked}
           />
         )}
 
