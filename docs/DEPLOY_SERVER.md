@@ -60,11 +60,12 @@ The server needs a Postgres database it can reach. Any of these:
 3. The Netlify database, if its connection string accepts outside connections. Try
    `netlify database status --show-credentials`. If the connection is refused, use option 1 or 2.
 
-Create the tables and the demo account from your computer, with the new database's string in your local `.env`:
+**The tables are created for you.** The container starts through `scripts/start-server.mjs`, which runs
+`prisma migrate deploy` before the server comes up, so a new database is ready on first boot. If that step fails, the
+reason is in the host's log (lines starting `[start]`) and the site still starts so `/api/health` can show the problem.
+Set `SKIP_DB_MIGRATE=1` to turn this off.
 
-```powershell
-npm run db:migrate
-```
+You only need your computer for the demo account (optional) and for checking. Put the new database's string in your local `.env`:
 
 ```powershell
 npm run db:seed-demo
@@ -92,10 +93,25 @@ Plans, prices and screens change, so check the host's current options. The only 
 
 ## Checking it
 
-1. Open `https://<your-host>/api/health`. Expect `"database":true` and `"audits":{"mode":"local-browser",...}`.
+1. Open `https://<your-host>/api/health`. Expect `"databaseStatus":{"state":"ready"}` and `"audits":{"mode":"local-browser",...}`.
 2. Sign in as `admin` / `admin`, open **Website testing**, and start a test on a public page.
 3. Press **+** beside the device and add a second one.
 4. Run an audit on **Optimization**. Scores appear after about 20 to 60 seconds.
+
+## Sign-up says "Something went wrong. Try again."
+
+That message is an HTTP 500 from the server: something failed that is not a validation or email problem. Open
+`/api/health` and read `databaseStatus.state`:
+
+| State | Meaning | Fix |
+| --- | --- | --- |
+| `not-configured` | No `DATABASE_URL` on the host | Add it in the host's environment variables and redeploy |
+| `unreachable` | The server cannot connect | Check the string. Use the host's **internal** URL if it has one. Add `?sslmode=require` for hosted databases (Neon, Supabase). Allow the host's address if the database has an IP allow-list |
+| `no-tables` | Connected, but the tables are missing | Redeploy so the start step applies the migrations, or run `npm run db:migrate` from your computer |
+| `ready` | The database is fine | Read the host log for a line starting `[auth] unexpected error`. It names the real error |
+
+Sign-up never fails because email is missing: the verification email is sent after the response, so without
+`RESEND_API_KEY` the account is still created. Only the email is lost.
 
 ## Netlify afterwards
 

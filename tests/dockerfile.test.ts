@@ -32,7 +32,12 @@ describe("Dockerfile", () => {
 
   it("runs as an unprivileged user and starts Next on every interface", () => {
     expect(dockerfile).toMatch(/^USER pwuser$/m);
-    expect(dockerfile).toContain('"-H", "0.0.0.0"');
+    expect(readFileSync("scripts/start-server.mjs", "utf8")).toContain('"-H", "0.0.0.0"');
+  });
+
+  it("applies database migrations at start, so a fresh database does not make sign-up fail", () => {
+    expect(dockerfile).toContain('CMD ["node", "scripts/start-server.mjs"]');
+    expect(readFileSync("scripts/start-server.mjs", "utf8")).toContain('"migrate", "deploy"');
   });
 });
 
