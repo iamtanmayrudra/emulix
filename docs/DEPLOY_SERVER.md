@@ -110,6 +110,13 @@ That message is an HTTP 500 from the server: something failed that is not a vali
 | `no-tables` | Connected, but the tables are missing | Redeploy so the start step applies the migrations, or run `npm run db:migrate` from your computer |
 | `ready` | The database is fine | Read the host log for a line starting `[auth] unexpected error`. It names the real error |
 
+You can also read the cause in the browser without server logs: open DevTools → Network, select the failed
+`signup` request, and look at its response. A database problem carries a `hint` of `db_no_tables`, `db_unreachable` or
+`db_not_configured`, which matches the states above. No hint means the failure is not a database error, so use the log.
+
+`npm start` runs the same migration step as the container, so a host that builds with a buildpack instead of the
+`Dockerfile` also creates the tables on boot (live device testing still needs the Dockerfile's browsers).
+
 Sign-up never fails because email is missing: the verification email is sent after the response, so without
 `RESEND_API_KEY` the account is still created. Only the email is lost.
 

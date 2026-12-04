@@ -32,7 +32,14 @@ type Props = {
   footer?: ReactNode;
 };
 
-type ApiResponse = { message?: string; redirectTo?: string };
+type ApiResponse = { message?: string; redirectTo?: string; hint?: string };
+
+/** What to tell the person when the server itself failed, so they know it is not their input and not to retry in a loop. */
+const SERVER_FAULT_MESSAGE: Record<string, string> = {
+  db_no_tables: "The service is not fully set up yet (its database has no tables). Your details are fine. Please tell the site owner.",
+  db_unreachable: "The service cannot reach its database right now. Your details are fine. Try again in a few minutes, or tell the site owner.",
+  db_not_configured: "The service has no database connected yet. Your details are fine. Please tell the site owner.",
+};
 
 /** A loose shape check, used only to show a tick. The server decides what is a valid address. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -131,8 +138,10 @@ export function AuthForm({ endpoint, fields, submitLabel, hidden, successHref, o
       const result = (await response.json().catch(() => ({}))) as ApiResponse;
 
       if (!response.ok) {
-        setError(result.message ?? "Something went wrong. Try again.");
-        setRejected(true);
+        const serverFault = response.status >= 500;
+        setError((serverFault && result.hint && SERVER_FAULT_MESSAGE[result.hint]) || result.message || "Something went wrong. Try again.");
+        // A server fault is not the person's mistake, so the fields stay as they were instead of turning red.
+        setRejected(!serverFault);
         mirror({ status: "error" });
         return;
       }
