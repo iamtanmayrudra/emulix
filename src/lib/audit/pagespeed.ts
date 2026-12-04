@@ -25,7 +25,7 @@ export async function runPageSpeedAudit(
   const apiKey = options.apiKey ?? process.env.PAGESPEED_API_KEY?.trim();
   if (!apiKey) {
     // Say so plainly instead of calling Google, which would answer 429 and look like a busy service.
-    console.error("[audit] PAGESPEED_API_KEY is not set. Audits on this host need it (docs/NETLIFY_LIMITS.md).");
+    console.error("[audit] PAGESPEED_API_KEY is not set. Audits on this host need it (docs/SERVERLESS_LIMITS.md).");
     throw new AuditFailure("audit_failed", "Audits are not set up on this site yet. Ask the site owner to finish the setup.");
   }
 

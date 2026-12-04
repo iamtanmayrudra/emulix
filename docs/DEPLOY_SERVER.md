@@ -1,7 +1,7 @@
 # Running every feature on a server
 
-Netlify cannot run a real browser, so there live device testing is unavailable and audits go through Google PageSpeed
-Insights ([NETLIFY_LIMITS.md](NETLIFY_LIMITS.md)). To have **everything work like it does on your computer**, run the app
+Serverless hosts cannot run a real browser, so there live device testing is unavailable and audits go through Google PageSpeed
+Insights ([SERVERLESS_LIMITS.md](SERVERLESS_LIMITS.md)). To have **everything work like it does on your computer**, run the app
 in a container on a host that can run one. The project now has a `Dockerfile` for this.
 
 ## What works there
@@ -20,7 +20,7 @@ The app detects a host that can run a browser. After deploying, open `/api/healt
 
 ## Requirements for the host
 
-- It runs **Docker images** (Render, Railway, Fly.io, a VPS, Google Cloud Run, and similar). Netlify and Vercel do not.
+- It runs **Docker images** (Render, Railway, Fly.io, a VPS, Google Cloud Run, and similar). Vercel and other serverless hosts do not.
 - **Memory:** about 1 GB for the app plus about 400 MB per open browser. Pro accounts can hold 5, so choose **4 GB**
   for comfortable use. 2 GB works for a demo with one or two devices at a time.
 - **One instance only.** Live sessions, audit jobs, rate limits and reports are kept in the server's memory. A second copy
@@ -53,12 +53,10 @@ Set these as environment variables on the host. Keep every secret server-side.
 
 ## Database
 
-The server needs a Postgres database it can reach. Any of these:
+The server needs a Postgres database it can reach. Either of these:
 
 1. The host's own Postgres (Render Postgres, Railway Postgres, Fly Postgres). Easiest, and in the same network.
 2. Neon, Supabase, or another hosted Postgres.
-3. The Netlify database, if its connection string accepts outside connections. Try
-   `netlify database status --show-credentials`. If the connection is refused, use option 1 or 2.
 
 **The tables are created for you.** The container starts through `scripts/start-server.mjs`, which runs
 `prisma migrate deploy` before the server comes up, so a new database is ready on first boot. If that step fails, the
@@ -119,11 +117,6 @@ You can also read the cause in the browser without server logs: open DevTools â†
 
 Sign-up never fails because email is missing: the verification email is sent after the response, so without
 `RESEND_API_KEY` the account is still created. Only the email is lost.
-
-## Netlify afterwards
-
-You can leave the Netlify site running. It keeps working in its limited mode: sign-in, and audits through PageSpeed.
-If you move the domain to the container host, remove the Netlify site so people do not land on the limited one.
 
 ## Not tested here
 

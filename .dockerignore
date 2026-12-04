@@ -11,6 +11,5 @@ node_modules
 src/generated
 coverage
 .artifacts
-netlify
 Dockerfile
 .dockerignore

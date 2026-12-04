@@ -32,7 +32,7 @@ If any of this is missing the page says so, in words, instead of failing.
 
 ## Where it cannot run
 
-Netlify, Vercel and other serverless hosts cannot run an emulator. There the APK page says it is not available. A container
+Vercel and other serverless hosts cannot run an emulator. There the APK page says it is not available. A container
 host cannot either unless it offers hardware virtualization (KVM), which most do not. Use your own machine, a bare-metal
 server, or a cloud VM with nested virtualization.
 

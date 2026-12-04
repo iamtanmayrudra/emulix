@@ -186,7 +186,7 @@ const globalForAuth = globalThis as typeof globalThis & { __emulixAuthStore?: Au
  * One store per server process. Kept on globalThis so hot reloads in development do not reset it.
  *
  * With DATABASE_URL set, accounts live in Postgres and are shared by every server instance. Without it, the store is
- * in memory: fine for development, but on a host that runs several instances (Netlify, Vercel) an account made on one
+ * in memory: fine for development, but on a host that runs several instances (Vercel, AWS Lambda) an account made on one
  * instance does not exist on the next, so sign-in fails. That is logged once in production.
  * The development logins (admin, free, ...) are only created in the memory store.
  */

@@ -1,5 +1,5 @@
 # A server that can run real browsers, for hosts that run containers (Render, Railway, Fly.io, a VPS).
-# Netlify and other serverless hosts cannot do this: see docs/DEPLOY_SERVER.md.
+# Serverless hosts cannot do this: see docs/DEPLOY_SERVER.md.
 #
 # The base image already holds Chromium, WebKit and the system libraries for Playwright 1.64.1, which must match the
 # version in package.json (tests/dockerfile.test.ts checks that). The older Safari engines are installed below.

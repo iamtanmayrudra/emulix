@@ -88,7 +88,7 @@ password `admin`. It has Pro so every device can be tested. A second account, `f
 A demo organization for the super admin scenarios (`superadmin`, `alice`, `bob`, `carol`, `dave`, `erin`, each with the
 login as the password) is described in [docs/SUPER_ADMIN.md](docs/SUPER_ADMIN.md).
 
-To run every feature, including live devices and audits, on a server, see [docs/DEPLOY_SERVER.md](docs/DEPLOY_SERVER.md). What Netlify can and cannot run is in [docs/NETLIFY_LIMITS.md](docs/NETLIFY_LIMITS.md). None of these are created in production.
+To run every feature, including live devices and audits, on a server, see [docs/DEPLOY_SERVER.md](docs/DEPLOY_SERVER.md). What a serverless host can and cannot run is in [docs/SERVERLESS_LIMITS.md](docs/SERVERLESS_LIMITS.md). None of these are created in production.
 
 ## Routes
 

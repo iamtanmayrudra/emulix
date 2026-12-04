@@ -6,15 +6,14 @@ are **not** moved yet and are still in memory.
 
 ## Why
 
-On Netlify (and Vercel) a site runs as many short-lived server instances. With in-memory storage an account made on one
+On a serverless host (Vercel, AWS Lambda) a site runs as many short-lived server instances. With in-memory storage an account made on one
 instance does not exist on the next, so sign-up worked and sign-in then failed. A shared database fixes that.
 
 ## Setup
 
-1. Create a Postgres database. [Netlify DB](https://docs.netlify.com/build/data-and-storage/netlify-db/) (Neon) is the
-   quickest on Netlify. Neon, Supabase and Railway also work.
-2. Put its connection string in `DATABASE_URL`: in `.env` for the commands below, and in the Netlify site's
-   environment variables for the running site. Netlify Database sets `NETLIFY_DB_URL` for the running site, which is read too (see [NETLIFY_LOGIN_FIX.md](NETLIFY_LOGIN_FIX.md)).
+1. Create a Postgres database: the host's own Postgres (Render, Railway, Fly), Neon, or Supabase.
+2. Put its connection string in `DATABASE_URL`: in `.env` for the commands below, and in the host's
+   environment variables for the running site.
 
    ```env
    DATABASE_URL=postgresql://user:password@host:5432/dbname?sslmode=require

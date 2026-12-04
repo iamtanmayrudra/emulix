@@ -6,10 +6,10 @@
 import pg from "pg";
 
 const login = (process.env.DEMO_ADMIN_LOGIN || "admin").trim().toLowerCase();
-const url = (process.env.DATABASE_URL || process.env.NETLIFY_DB_URL || process.env.NETLIFY_DATABASE_URL || "").trim();
+const url = (process.env.DATABASE_URL || "").trim();
 
 if (!url) {
-  console.error("FAIL  DATABASE_URL is not set in .env (see docs/NETLIFY_LOGIN_FIX.md, step 2).");
+  console.error("FAIL  DATABASE_URL is not set in .env (see docs/DATABASE.md).");
   process.exit(1);
 }
 

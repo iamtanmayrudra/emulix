@@ -188,7 +188,7 @@ describe("finding the Android SDK", () => {
   it("says why Android testing is not available", async () => {
     const off = await androidSupport({ ANDROID_EMULATOR: "off" }, false);
     expect(off.ok).toBe(false);
-    const hosted = await androidSupport({ NETLIFY: "true" }, false);
+    const hosted = await androidSupport({ VERCEL: "1" }, false);
     expect(hosted).toMatchObject({ ok: false });
     expect(!hosted.ok && hosted.reason).toMatch(/not available on this hosted demo/);
     const missing = await androidSupport({ ANDROID_HOME: path.join(root, "nothing"), LOCALAPPDATA: root, HOME: root }, false);

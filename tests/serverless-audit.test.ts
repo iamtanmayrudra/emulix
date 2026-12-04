@@ -28,15 +28,14 @@ afterEach(() => {
 });
 
 describe("hasLocalBrowser", () => {
-  it("is true on a normal server and false on Netlify, Lambda and Vercel", () => {
+  it("is true on a normal server and false on Lambda and Vercel", () => {
     expect(hasLocalBrowser({})).toBe(true);
-    expect(hasLocalBrowser({ NETLIFY: "true" })).toBe(false);
     expect(hasLocalBrowser({ AWS_LAMBDA_FUNCTION_NAME: "fn" })).toBe(false);
     expect(hasLocalBrowser({ VERCEL: "1" })).toBe(false);
   });
 
   it("can be forced either way with LIVE_BROWSER", () => {
-    expect(hasLocalBrowser({ NETLIFY: "true", LIVE_BROWSER: "on" })).toBe(true);
+    expect(hasLocalBrowser({ VERCEL: "1", LIVE_BROWSER: "on" })).toBe(true);
     expect(hasLocalBrowser({ LIVE_BROWSER: "off" })).toBe(false);
   });
 });
@@ -104,7 +103,7 @@ describe("runPageSpeedAudit", () => {
 
 describe("an audit job on a host without a browser", () => {
   it("finishes inside startAuditJob using PageSpeed Insights, with no browser launched", async () => {
-    vi.stubEnv("NETLIFY", "true");
+    vi.stubEnv("VERCEL", "1");
     vi.stubEnv("LIVE_BROWSER", "");
     vi.stubEnv("PAGESPEED_API_KEY", "env-key");
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(respond(200, { lighthouseResult }));
@@ -117,7 +116,7 @@ describe("an audit job on a host without a browser", () => {
   });
 
   it("records a failed job with a readable message when the service refuses", async () => {
-    vi.stubEnv("NETLIFY", "true");
+    vi.stubEnv("VERCEL", "1");
     vi.stubEnv("PAGESPEED_API_KEY", "env-key");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(globalThis, "fetch").mockImplementation(respond(429, { error: { message: "quota" } }));

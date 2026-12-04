@@ -8,7 +8,7 @@
 // and the reason is printed here in the host's log.
 import { spawn, spawnSync } from "node:child_process";
 
-const url = (process.env.DATABASE_URL || process.env.NETLIFY_DB_URL || process.env.NETLIFY_DATABASE_URL || "").trim();
+const url = (process.env.DATABASE_URL || "").trim();
 
 if (!url) {
   console.warn("[start] DATABASE_URL is not set. Accounts will be kept in memory only. See docs/DEPLOY_SERVER.md.");
